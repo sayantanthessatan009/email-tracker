@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Mail Tracker Dashboard</title>
+<style>
+  :root {
+    --navy: #0a1628;
+    --navy-light: #16233b;
+    --gold: #c9a227;
+    --amber: #e0b84a;
+    --text: #e8e6df;
+    --muted: #8892a6;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    background: var(--navy);
+    color: var(--text);
+    padding: 32px;
+  }
+  h1 {
+    color: var(--gold);
+    font-size: 22px;
+    letter-spacing: 0.5px;
+    border-bottom: 1px solid #2a3752;
+    padding-bottom: 12px;
+  }
+  .config {
+    background: var(--navy-light);
+    padding: 16px;
+    border-radius: 8px;
+    margin-bottom: 24px;
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  input {
+    background: #0d1a2e;
+    border: 1px solid #2a3752;
+    color: var(--text);
+    padding: 8px 12px;
+    border-radius: 6px;
+    flex: 1;
+    min-width: 220px;
+  }
+  button {
+    background: var(--gold);
+    color: var(--navy);
+    border: none;
+    padding: 8px 18px;
+    border-radius: 6px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    background: var(--navy-light);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  th, td {
+    padding: 10px 14px;
+    text-align: left;
+    border-bottom: 1px solid #23324f;
+    font-size: 14px;
+  }
+  th { color: var(--amber); text-transform: uppercase; font-size: 11px; letter-spacing: 0.5px; }
+  .badge {
+    padding: 3px 10px;
+    border-radius: 12px;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .opened { background: #1f4d2e; color: #7ee2a0; }
+  .unopened { background: #4d1f1f; color: #e28080; }
+  .muted { color: var(--muted); font-size: 13px; }
+</style>
+</head>
+<body>
+  <h1>📬 Supplier Mail Open Tracker</h1>
+
+  <div class="config">
+    <input id="supabaseUrl" placeholder="Supabase Project URL" />
+    <input id="supabaseKey" placeholder="Supabase anon/service key" />
+    <button onclick="loadData()">Load</button>
+  </div>
+
+  <table id="results">
+    <thead>
+      <tr>
+        <th>Recipient</th>
+        <th>Subject</th>
+        <th>Sent</th>
+        <th>Status</th>
+        <th>First Opened</th>
+        <th>Last Opened</th>
+        <th>Open Count</th>
+      </tr>
+    </thead>
+    <tbody id="rows">
+      <tr><td colspan="7" class="muted">Enter Supabase credentials above and click Load.</td></tr>
+    </tbody>
+  </table>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+async function loadData() {
+  const url = document.getElementById('supabaseUrl').value.trim();
+  const key = document.getElementById('supabaseKey').value.trim();
+  if (!url || !key) { alert('Enter Supabase URL and key'); return; }
+
+  const client = supabase.createClient(url, key);
+  const { data, error } = await client
+    .from('email_tracking')
+    .select('*')
+    .order('sent_at', { ascending: false });
+
+  const rowsEl = document.getElementById('rows');
+  if (error) {
+    rowsEl.innerHTML = `<tr><td colspan="7">Error: ${error.message}</td></tr>`;
+    return;
+  }
+  if (!data.length) {
+    rowsEl.innerHTML = `<tr><td colspan="7" class="muted">No tracked emails yet.</td></tr>`;
+    return;
+  }
+
+  rowsEl.innerHTML = data.map(r => `
+    <tr>
+      <td>${r.recipient}</td>
+      <td>${r.subject || '-'}</td>
+      <td class="muted">${new Date(r.sent_at).toLocaleString()}</td>
+      <td><span class="badge ${r.open_count > 0 ? 'opened' : 'unopened'}">
+        ${r.open_count > 0 ? 'Opened' : 'Not opened'}
+      </span></td>
+      <td>${r.first_opened_at ? new Date(r.first_opened_at).toLocaleString() : '—'}</td>
+      <td>${r.last_opened_at ? new Date(r.last_opened_at).toLocaleString() : '—'}</td>
+      <td>${r.open_count}</td>
+    </tr>
+  `).join('');
+}
+</script>
+</body>
+</html>
