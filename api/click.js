@@ -13,7 +13,6 @@ function hashIp(ip) {
 }
 
 export default async function handler(req, res) {
-  // Set headers immediately for CORS and cache control
   res.setHeader('Content-Type', 'image/gif');
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -39,13 +38,17 @@ export default async function handler(req, res) {
   const userAgent = req.headers["user-agent"] || "unknown";
 
   try {
-    // Ensure tracking record exists (handles Tampermonkey fallback IDs)
+    // Only insert if record doesn't exist (for Tampermonkey fallback IDs)
+    // This won't overwrite existing recipient/subject data
     await supabase.from('email_tracking').upsert({
       tracking_id: id,
       recipient: 'unknown',
       subject: null,
       open_count: 0
-    }, { onConflict: 'tracking_id' });
+    }, { 
+      onConflict: 'tracking_id',
+      ignoreDuplicates: true  // <-- THIS IS THE FIX
+    });
 
     // Log the open event
     await supabase.from("email_open_events").insert({
@@ -62,6 +65,5 @@ export default async function handler(req, res) {
     console.error('Tracking error:', err);
   }
 
-  // Always return pixel
   res.status(200).send(PIXEL);
 }
