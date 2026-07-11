@@ -9,27 +9,28 @@ const supabase = createClient(
 const TRACK_DOMAIN = process.env.TRACK_DOMAIN;
 
 export default async function handler(req, res) {
+  // CORS preflight
   if (req.method === 'OPTIONS') {
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
     return res.status(200).end();
   }
 
   if (req.method !== 'POST') {
+    res.setHeader('Allow', 'POST');
     return res.status(405).json({ error: 'POST only' });
   }
 
   const { recipient, subject } = req.body || {};
-  if (!recipient || !recipient.includes('@')) {
-    return res.status(400).json({ error: 'Valid recipient required' });
-  }
-
+  
+  // Generate tracking ID regardless of recipient
   const tracking_id = randomUUID();
 
   try {
     const { error } = await supabase.from('email_tracking').insert({
       tracking_id,
-      recipient: recipient.toLowerCase().trim(),
+      recipient: recipient?.toLowerCase()?.trim() || 'pending',
       subject: subject || null
     });
 
@@ -40,6 +41,7 @@ export default async function handler(req, res) {
 
     res.status(200).json({ tracking_id, pixel_html, pixelUrl });
   } catch (err) {
+    console.error('Create tracking error:', err);
     res.status(500).json({ error: err.message });
   }
 }
